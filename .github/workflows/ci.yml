@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: Lint with ShellCheck
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Run ShellCheck
+        run: shellcheck src/*.sh bin/*.sh
+
+  test:
+    name: Test with Bats
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bats
+        uses: bats-core/bats-action@4.0.0
+
+      - name: Run Bats tests
+        run: bats test
+
+  build:
+    name: Build / syntax check
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Bash syntax
+        run: |
+          bash -n src/*.sh
+          bash -n bin/*.sh
+
+      - name: Create distributive archive
+        run: |
+          mkdir -p dist
+          tar -czf dist/bash-utils-lab.tar.gz src bin README.md
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bash-utils-lab
+          path: dist/bash-utils-lab.tar.gz
